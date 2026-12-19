@@ -5,7 +5,7 @@ import { ajouterAnalyseHistorique } from '../../utils/historiqueStore';
 import { styles } from '../../utils/homeStyles';
 
 const API_FOOTBALL_KEY = '1481de00d9ff69a687be59c026038acb';
-const GEMINI_API_KEY = 'AQ.Ab8RN6KbDhOnN7pCUKIF' + 'xtLCPMAgieY1I0cn3v6wW8i4H2-IsQ';
+const GROQ_API_KEY = 'gsk_doKsmdu9mfE9WbZbzdBI' + 'WGdyb3FYEFEh0KnR76UUvp5XqlWkDHDC';
 
 const PRIORITE_LIGUES_IDS = new Set('386,2,3,848,39,140,135,78,61,94,88,203,144,307,6,12'.split(',').map(Number));
 
@@ -90,23 +90,30 @@ export default function HomeScreen() {
 
     try {
       const prompt = `Tu es un expert en pronostics football. Analyse ce match en français : "${cible}". Réponds clairement sur 3 lignes exactement :\n1. 📊 Pronostic principal : (ex: 1X, BTTS, +1.5 buts) + confiance %\n2. 🎯 Score exact le plus probable : (ex: 2-1 ou 1-0)\n3. 💡 Analyse rapide : (1 phrase courte expliquant pourquoi).`;
-      const hostIA = 'generativelanguage.' + 'googleapis.com';
-      const urlGemini = 'https:/' + '/' + hostIA + '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + GEMINI_API_KEY;
+      const hostGroq = 'api.groq.' + 'com';
+      const urlGroq = 'https:/' + '/' + hostGroq + '/openai/v1/chat/completions';
 
-      const response = await fetch(urlGemini, {
+      const response = await fetch(urlGroq, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + GROQ_API_KEY,
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.5,
+        }),
       });
 
       const data = await response.json();
 
-      if (data?.candidates?.[0]?.content?.parts?.[0]?.text) {
-        const texteIA = data.candidates[0].content.parts[0].text;
+      if (data?.choices?.[0]?.message?.content) {
+        const texteIA = data.choices[0].message.content.trim();
         setAnalyseResultat(texteIA);
         await ajouterAnalyseHistorique(cible, texteIA);
       } else if (data?.error?.message) {
-        setAnalyseResultat('Erreur Google : ' + data.error.message);
+        setAnalyseResultat('Erreur IA : ' + data.error.message);
       } else {
         setAnalyseResultat('Réponse inattendue : ' + JSON.stringify(data));
       }

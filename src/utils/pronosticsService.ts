@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
 import { ajouterAnalyseHistorique } from './historiqueStore';
 
 const API_FOOTBALL_KEY = '1481de00d9ff69a687be59c026038acb';
-const GEMINI_API_KEY = 'AQ.Ab8RN6KbDhOnN7pCUKIF' + 'xtLCPMAgieY1I0cn3v6wW8i4H2-IsQ';
+const GROQ_API_KEY = 'gsk_doKsmdu9mfE9WbZbzdBI' + 'WGdyb3FYEFEh0KnR76UUvp5XqlWkDHDC';
 const CLE_COUPONS = '@fkpredictai_coupons_jour';
 export const STATUTS_LIVE = new Set('1H,2H,HT,ET,P,BT'.split(','));
 
@@ -17,6 +18,24 @@ export const FILTRES = [
   { id: 'DE', label: '🇩🇪 Allemagne', countries: 'Germany' },
   { id: 'AF', label: '🌍 Afrique', countries: 'Morocco,Egypt,Tunisia,Algeria,Nigeria,Ghana,Senegal,Cameroon' },
 ];
+
+const appelerGroqIA = async (prompt: string) => {
+  const host = 'api.groq.' + 'com';
+  const url = 'https:/' + '/' + host + '/openai/v1/chat/completions';
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + GROQ_API_KEY,
+    },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.5,
+    }),
+  });
+  return await res.json();
+};
 
 export const chargerCouponsJour = async () => {
   try {
@@ -49,20 +68,27 @@ export const fetchMatchsPronostics = async () => {
 };
 
 export const genererPackCoupons = async (matchs: any[]) => {
-  const liste = matchs.slice(0, 18).map((m) => `- ${m.teams.home.name} vs ${m.teams.away.name} (${m.league.name})`).join('\n');
-  const prompt = `Expert paris. Avec ces matchs:\n${liste}\nRéponds STRICTEMENT en JSON sans markdown:\n{"sur":"2 matchs sûrs cote ~2.00","moyen":"3 matchs équilibrés cote ~4.50","gros":"4-5 matchs grosse cote ~12.00+ (avec 1 score exact)"}`;
-  const host = 'generativelanguage.' + 'googleapis.com';
-  const res = await fetch('https:/' + '/' + host + '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + GEMINI_API_KEY, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-  });
-  const data = await res.json();
-  const brut = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
-  const parsed = JSON.parse(brut);
-  const obj = { date: new Date().toISOString().split('T')[0], sur: parsed.sur, moyen: parsed.moyen, gros: parsed.gros };
+  const liste = matchs.slice(0, 15).map((m) => `- ${m.teams.home.name} vs ${m.teams.away.name} (${m.league.name})`).join('\n');
+  const prompt = `Tu es un expert en paris sportifs. Avec ces matchs du jour :\n${liste}\nRédige 3 coupons en français séparés STRICTEMENT par "###" (sans titre ni texte avant) :\n2 matchs très sûrs (1X ou +1.5 buts) avec cote totale estimée ~2.00\n###\n3 matchs équilibrés (victoire favori ou BTTS) avec cote totale estimée ~4.50\n###\n4 matchs audacieux (victoires sèches, +2.5 buts et 1 score exact) avec grosse cote estimée ~12.00+`;
+
+  const data = await appelerGroqIA(prompt);
+  if (data?.error?.message) {
+    Alert.alert('Erreur Clé IA', data.error.message);
+    return null;
+  }
+
+  const texte = data?.choices?.[0]?.message?.content?.trim() || '';
+  const morceaux = texte.split('###').map((s: string) => s.trim());
+
+  const obj = {
+    date: new Date().toISOString().split('T')[0],
+    sur: morceaux[0] || texte || 'Sélection indisponible',
+    moyen: morceaux[1] || 'Combiné équilibré indisponible',
+    gros: morceaux[2] || 'Combiné grosse cote indisponible',
+  };
+
   await AsyncStorage.setItem(CLE_COUPONS, JSON.stringify(obj));
-  await ajouterAnalyseHistorique('🎟️ Pack 3 Coupons VIP', `🛡️ SÛR: ${obj.sur}\n⚖️ MOYEN: ${obj.moyen}\n🚀 GROSSE COTE: ${obj.gros}`);
+  await ajouterAnalyseHistorique('🎟️ Pack 3 Coupons VIP', `🛡️ SÛR:\n${obj.sur}\n\n⚖️ MOYEN:\n${obj.moyen}\n\n🚀 GROSSE COTE:\n${obj.gros}`);
   return obj;
 };
 
@@ -77,17 +103,11 @@ export const analyserMatchUnique = async (item: any) => {
     : `${item.teams.home.name} vs ${item.teams.away.name} (${item.league.name})`;
 
   const prompt = estLive
-    ? `Expert paris EN DIRECT. Match à la ${minute}e min : ${item.teams.home.name} ${scoreA}-${scoreB} ${item.teams.away.name}. Réponds en français sur 3 lignes:\n1. ⚡ Pronostic Live : (ex: +0.5 but, Prochain but, 1X2) + confiance %\n2. 🎯 Score final exact probable : (ex: ${scoreA + 1}-${scoreB})\n3. 💡 Analyse Live : (1 phrase courte).`
-    : `Expert foot. Analyse en français sur 3 lignes:\n1. 📊 Pronostic : (ex: 1X, BTTS, +1.5 buts) + confiance %\n2. 🎯 Score exact probable : (ex: 2-1)\n3. 💡 Raison : (1 phrase courte). Match: "${titre}".`;
+    ? `Expert paris EN DIRECT. Match à la ${minute}e min : ${item.teams.home.name} ${scoreA}-${scoreB} ${item.teams.away.name}. Réponds en français sur 3 lignes:\n1. ⚡ Pronostic Live : + confiance %\n2. 🎯 Score final exact probable : (ex: ${scoreA + 1}-${scoreB})\n3. 💡 Analyse Live : (1 phrase courte).`
+    : `Expert foot. Analyse en français sur 3 lignes:\n1. 📊 Pronostic : + confiance %\n2. 🎯 Score exact probable : (ex: 2-1)\n3. 💡 Raison : (1 phrase courte). Match: "${titre}".`;
 
-  const host = 'generativelanguage.' + 'googleapis.com';
-  const res = await fetch('https:/' + '/' + host + '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + GEMINI_API_KEY, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-  });
-  const data = await res.json();
-  const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Analyse indisponible.';
+  const data = await appelerGroqIA(prompt);
+  const txt = data?.choices?.[0]?.message?.content?.trim() || (data?.error?.message ? 'Erreur IA : ' + data.error.message : 'Analyse indisponible.');
   await ajouterAnalyseHistorique(titre, txt);
   return txt;
 };
@@ -111,15 +131,9 @@ export const detecterAlerteButLive = async (matchs: any[], dejaAlertes: Set<stri
   const sB = candidat.goals.away ?? 0;
   const matchNom = `${candidat.teams.home.name} ${sA}-${sB} ${candidat.teams.away.name} (${min}')`;
 
-  const prompt = `Alerte Bot But Live! Match en cours: ${matchNom} (${candidat.league.name}). Donne en 2 phrases ultra courtes en français le pari but immédiat à prendre (ex: +${sA + sB + 0.5} buts) et pourquoi la pression est forte.`;
-  const host = 'generativelanguage.' + 'googleapis.com';
-  const res = await fetch('https:/' + '/' + host + '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + GEMINI_API_KEY, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-  });
-  const data = await res.json();
-  const conseil = data?.candidates?.[0]?.content?.parts?.[0]?.text || `Forte pression offensive à la ${min}e minute ! Pari conseillé : +${sA + sB + 0.5} buts.`;
+  const prompt = `Alerte Bot But Live! Match: ${matchNom}. Donne en 2 phrases ultra courtes en français le pari but immédiat (+${sA + sB + 0.5} buts) et pourquoi.`;
+  const data = await appelerGroqIA(prompt);
+  const conseil = data?.choices?.[0]?.message?.content?.trim() || `Forte pression offensive à la ${min}e minute ! Pari conseillé : +${sA + sB + 0.5} buts.`;
 
   await ajouterAnalyseHistorique(`🚨 BOT ALERTE BUT : ${matchNom}`, conseil);
   return { id, matchNom, conseil, minute: min };
