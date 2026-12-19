@@ -63,7 +63,7 @@ export default function ProfilScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="light-content" backgroundColor="#09090B" />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <View style={styles.avatarCircle}>
@@ -101,7 +101,7 @@ export default function ProfilScreen() {
             value={pseudo}
             onChangeText={setPseudo}
             placeholder="Ton pseudo..."
-            placeholderTextColor="#64748B"
+            placeholderTextColor="#71717A"
           />
 
           <Text style={styles.label}>Championnat favori</Text>
@@ -110,7 +110,7 @@ export default function ProfilScreen() {
             value={ligueFavorite}
             onChangeText={setLigueFavorite}
             placeholder="Ex: Ligue 1 CI, Premier League..."
-            placeholderTextColor="#64748B"
+            placeholderTextColor="#71717A"
           />
 
           <TouchableOpacity style={styles.saveBtn} onPress={sauvegarderProfil}>
@@ -126,8 +126,8 @@ export default function ProfilScreen() {
             <Switch
               value={notifications}
               onValueChange={changerNotifications}
-              trackColor={{ false: '#334155', true: '#10B981' }}
-              thumbColor="#F8FAFC"
+              trackColor={{ false: '#27272A', true: '#F59E0B' }}
+              thumbColor="#FAFAFA"
             />
           </View>
 

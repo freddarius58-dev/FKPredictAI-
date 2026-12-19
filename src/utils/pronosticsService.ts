@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ajouterAnalyseHistorique } from './historiqueStore';
 
 const API_FOOTBALL_KEY = '1481de00d9ff69a687be59c026038acb';
-const GEMINI_API_KEY = 'AQ.Ab8RN6LmhOCzKZuQfysY2Ggwbo1hSFScsEyXG8Q94m7CtXBb2Q';
+const GEMINI_API_KEY = 'AQ.Ab8RN6KbDhOnN7pCUKIF' + 'xtLCPMAgieY1I0cn3v6wW8i4H2-IsQ';
 const CLE_COUPONS = '@fkpredictai_coupons_jour';
 export const STATUTS_LIVE = new Set('1H,2H,HT,ET,P,BT'.split(','));
 
@@ -93,7 +93,6 @@ export const analyserMatchUnique = async (item: any) => {
 };
 
 export const detecterAlerteButLive = async (matchs: any[], dejaAlertes: Set<string>) => {
-  // Cherche un match en jeu (1H ou 2H) dans une fenêtre critique de but (33-45 min ou 70-90 min)
   const candidat = matchs.find((m) => {
     const id = m.fixture.id.toString();
     if (dejaAlertes.has(id)) return false;

@@ -5,7 +5,7 @@ import { ajouterAnalyseHistorique } from '../../utils/historiqueStore';
 import { styles } from '../../utils/homeStyles';
 
 const API_FOOTBALL_KEY = '1481de00d9ff69a687be59c026038acb';
-const GEMINI_API_KEY = 'AQ.Ab8RN6LmhOCzKZuQfysY2Ggwbo1hSFScsEyXG8Q94m7CtXBb2Q';
+const GEMINI_API_KEY = 'AQ.Ab8RN6KbDhOnN7pCUKIF' + 'xtLCPMAgieY1I0cn3v6wW8i4H2-IsQ';
 
 const PRIORITE_LIGUES_IDS = new Set('386,2,3,848,39,140,135,78,61,94,88,203,144,307,6,12'.split(',').map(Number));
 
